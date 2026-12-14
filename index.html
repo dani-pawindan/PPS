@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Fokus Marketing PPS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS Client untuk Sinkronisasi Multi-User Cloud -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f1f5f9;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-12">
+
+  <div class="max-w-lg mx-auto px-3 pt-3">
+    <!-- HEADER -->
+    <div class="bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-900 rounded-2xl p-4 text-white shadow-lg">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <div class="bg-amber-400 text-blue-950 font-extrabold text-lg w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow">
+            PPS
+          </div>
+          <div>
+            <h1 class="font-extrabold text-base leading-tight">Monitoring Fokus Marketing PPS</h1>
+            <p class="text-[11px] text-blue-200 mt-0.5">Estafet Target Real-Time Antar Shift & Hari</p>
+          </div>
+        </div>
+        <div id="syncBadge" class="bg-blue-950/70 border border-blue-400/30 rounded-xl px-2.5 py-1.5 text-[10px] font-semibold flex items-center gap-1.5 shrink-0">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="syncText">Lokal</span>
+        </div>
+      </div>
+
+      <div class="mt-3.5 flex flex-wrap items-center gap-2">
+        <div class="flex-1 min-w-[170px] bg-white/10 border border-white/20 rounded-xl px-3 py-1.5 flex items-center justify-between">
+          <span class="text-xs text-blue-100">Bulan:</span>
+          <input type="month" id="monthPicker" class="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer" />
+        </div>
+        <button onclick="copyWhatsAppReport()" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 transition text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow">
+          <span>📲 Laporan WA</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- NAVIGASI TAB (3 KOLOM RESPONSIF - TIDAK TERPOTONG DI HP) -->
+    <div class="grid grid-cols-3 gap-1 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 mt-3 sticky top-2 z-20">
+      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-center transition bg-blue-600 text-white shadow-sm">
+        📊 Dashboard
+      </button>
+      <button onclick="switchTab('input')" id="tab-input" class="tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-center transition text-slate-600 hover:bg-slate-100">
+        ✍️ Input Shift
+      </button>
+      <button onclick="switchTab('target')" id="tab-target" class="tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-center transition text-slate-600 hover:bg-slate-100">
+        🎯 Atur Target
+      </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 1: DASHBOARD & AKUMULASI BULANAN       -->
+    <!-- ========================================== -->
+    <div id="view-dashboard" class="mt-3 space-y-3">
+      <!-- Info Siklus Aktif -->
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-700">📅 Tanggal Acuan Estafet</span>
+          <input type="date" id="activeDatePicker" class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1 focus:outline-none" />
+        </div>
+        <div id="cycleInfoBadges" class="grid grid-cols-2 gap-2 text-[11px]"></div>
+      </div>
+
+      <!-- Kartu Ringkasan 5 Fokus Marketing -->
+      <div id="summaryCards" class="space-y-2.5"></div>
+
+      <!-- Riwayat Input Shift -->
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">🕒 Riwayat Input Shift Bulan Ini</h2>
+          <span id="logCount" class="text-[11px] font-semibold text-slate-500">0 data</span>
+        </div>
+        <div id="historyList" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: INPUT CAPAIAN SHIFT                 -->
+    <!-- ========================================== -->
+    <div id="view-input" class="hidden mt-3 space-y-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3.5">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tanggal</label>
+            <input type="date" id="inputDate" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Shift Kerja</label>
+            <select id="inputShift" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              <option value="1">Shift 1 (Pagi)</option>
+              <option value="2">Shift 2 (Siang/Sore)</option>
+              <option value="3">Shift 3 (Malam)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Nama Personil / Kasir</label>
+          <input type="text" id="inputPic" placeholder="Contoh: Dika / Puja / Irna" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+        </div>
+
+        <!-- Beban Target Efektif Shift Ini (Termasuk Carry-Over / Estafet) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-extrabold text-blue-900 uppercase">🎯 Target Efektif Shift Ini (+ Estafet)</span>
+          </div>
+          <div id="effectiveShiftTargets" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Form Input Realisasi -->
+        <div class="space-y-2.5 pt-1">
+          <p class="text-[11px] font-extrabold text-slate-600 uppercase">✍️ Masukkan Realisasi Pencapaian Shift Ini:</p>
+          
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-blue-50/60 border border-blue-100 p-2.5 rounded-xl">
+              <label class="block text-[11px] font-bold text-blue-900">PSM (pcs)</label>
+              <input type="number" id="val_psm" min="0" placeholder="0" class="mt-1 w-full bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div class="bg-indigo-50/60 border border-indigo-100 p-2.5 rounded-xl">
+              <label class="block text-[11px] font-bold text-indigo-900">PWP (pcs)</label>
+              <input type="number" id="val_pwp" min="0" placeholder="0" class="mt-1 w-full bg-white border border-indigo-200 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="bg-amber-50/60 border border-amber-100 p-2.5 rounded-xl">
+              <label class="block text-[11px] font-bold text-amber-900">Serba Gratis (pcs)</label>
+              <input type="number" id="val_sg" min="0" placeholder="0" class="mt-1 w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div class="bg-emerald-50/60 border border-emerald-100 p-2.5 rounded-xl">
+              <label class="block text-[11px] font-bold text-emerald-900">Seger Terus (pcs)</label>
+              <input type="number" id="val_st" min="0" placeholder="0" class="mt-1 w-full bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="bg-purple-50/60 border border-purple-100 p-2.5 rounded-xl">
+            <label class="block text-[11px] font-bold text-purple-900">Member Baru (mbr)</label>
+            <input type="number" id="val_mbr" min="0" placeholder="0" class="mt-1 w-full bg-white border border-purple-200 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500" />
+          </div>
+        </div>
+
+        <button onclick="saveShiftEntry()" class="w-full bg-blue-600 hover:bg-blue-700 active:scale-[0.99] transition text-white font-extrabold text-sm py-3 rounded-xl shadow-md">
+          💾 Simpan & Update Estafet Shift
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: ATUR TARGET TOKO (EDITABLE PENUH)   -->
+    <!-- ========================================== -->
+    <div id="view-target" class="hidden mt-3 space-y-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-800">🎯 Pengaturan Target Fokus Marketing</h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">Ubah target sesuai target real toko Anda. Sistem otomatis membagi target harian & estafet per shift.</p>
+        </div>
+
+        <!-- Jumlah Shift Aktif -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Jumlah Shift Operasional Toko per Hari</label>
+          <select id="cfg_shiftsPerDay" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold">
+            <option value="2">2 Shift (Shift 1 & Shift 2)</option>
+            <option value="3">3 Shift (Shift 1, Shift 2 & Shift 3 / 24 Jam)</option>
+          </select>
+        </div>
+
+        <!-- 1. PSM (Siklus 7-8 Hari / 4 Periode per Bulan) -->
+        <div class="border border-blue-200 bg-blue-50/40 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-blue-900">1. Target PSM (Siklus 7–8 Hari)</span>
+            <span id="total_psm_badge" class="text-[11px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full">Total 1 Bln: 0</span>
+          </div>
+          <p class="text-[10px] text-slate-500">Isi target per periode (Tgl 1-7, 8-15, 16-23, 24-Akhir Bulan):</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 1 (Tgl 1–7)</label>
+              <input type="number" id="tgt_psm_1" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 2 (Tgl 8–15)</label>
+              <input type="number" id="tgt_psm_2" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 3 (Tgl 16–23)</label>
+              <input type="number" id="tgt_psm_3" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 4 (Tgl 24–Akhir)</label>
+              <input type="number" id="tgt_psm_4" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. PWP (Siklus 15 Hari / 2 Periode per Bulan) -->
+        <div class="border border-indigo-200 bg-indigo-50/40 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-indigo-900">2. Target PWP (Siklus 15 Hari)</span>
+            <span id="total_pwp_badge" class="text-[11px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">Total 1 Bln: 0</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 1 (Tgl 1–15)</label>
+              <input type="number" id="tgt_pwp_1" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 2 (Tgl 16–Akhir)</label>
+              <input type="number" id="tgt_pwp_2" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Serba Gratis (Siklus 15 Hari / 2 Periode per Bulan) -->
+        <div class="border border-amber-200 bg-amber-50/40 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-amber-900">3. Target Serba Gratis (Siklus 15 Hari)</span>
+            <span id="total_sg_badge" class="text-[11px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">Total 1 Bln: 0</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 1 (Tgl 1–15)</label>
+              <input type="number" id="tgt_sg_1" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 2 (Tgl 16–Akhir)</label>
+              <input type="number" id="tgt_sg_2" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Seger Terus (Siklus 15 Hari / 2 Periode per Bulan) -->
+        <div class="border border-emerald-200 bg-emerald-50/40 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-emerald-900">4. Target Seger Terus (Siklus 15 Hari)</span>
+            <span id="total_st_badge" class="text-[11px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-full">Total 1 Bln: 0</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 1 (Tgl 1–15)</label>
+              <input type="number" id="tgt_st_1" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600">Periode 2 (Tgl 16–Akhir)</label>
+              <input type="number" id="tgt_st_2" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Member (Siklus 1 Bulan Penuh) -->
+        <div class="border border-purple-200 bg-purple-50/40 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-purple-900">5. Target Member Baru (1 Bulan Penuh)</span>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600">Target Total 1 Bulan (mbr)</label>
+            <input type="number" id="tgt_mbr_month" oninput="recalcTargetPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+          </div>
+        </div>
+
+        <button onclick="saveTargetSettings()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] transition text-white font-extrabold text-sm py-3 rounded-xl shadow-md">
+          ✅ Simpan Perubahan Target Toko
+        </button>
+
+        <!-- Pengaturan Koneksi Cloud Supabase (Opsional Multi-HP) -->
+        <div class="pt-3 border-t border-slate-200 space-y-2">
+          <h3 class="text-xs font-extrabold text-slate-700">☁️ Sinkronisasi Multi-HP (Supabase Cloud)</h3>
+          <p class="text-[10px] text-slate-500">Isi URL & Anon Key Supabase agar data langsung tersinkron ke semua HP karyawan toko secara real-time.</p>
+          <input type="text" id="sb_url" placeholder="https://xxxx.supabase.co" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input type="text" id="sb_key" placeholder="Supabase Anon Public Key" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+          <button onclick="saveCloudConfig()" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2 rounded-lg">
+            🔗 Hubungkan Cloud Multi-User
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    Tersimpan!
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. KONFIGURASI DEFAULT & STATE APLIKASI
+    // =========================================================
+    const DEFAULT_TARGETS = {
+      shiftsPerDay: 2,
+      psm: [150, 150, 150, 150], // 4 periode (7-8 hari)
+      pwp: [200, 200],           // 2 periode (15 hari)
+      sg:  [180, 180],           // 2 periode (15 hari)
+      st:  [200, 200],           // 2 periode (15 hari)
+      mbr: 60                    // 1 bulan penuh
+    };
+
+    let supabaseClient = null;
+    let appState = {
+      targets: JSON.parse(JSON.stringify(DEFAULT_TARGETS)),
+      logs: [] // { id, date, shift, pic, psm, pwp, sg, st, mbr, created_at }
+    };
+
+    // Inisialisasi Tanggal Hari Ini
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const currentMonthStr = `${yyyy}-${mm}`;
+    const currentDateStr = `${yyyy}-${mm}-${dd}`;
+
+    document.getElementById('monthPicker').value = currentMonthStr;
+    document.getElementById('activeDatePicker').value = currentDateStr;
+    document.getElementById('inputDate').value = currentDateStr;
+
+    // =========================================================
+    // 2. HELPER KALENDER & SIKLUS PERIODE (7-8 HARI, 15 HARI, 1 BLN)
+    // =========================================================
+    function getDaysInMonth(monthStr) {
+      const [y, m] = monthStr.split('-').map(Number);
+      return new Date(y, m, 0).getDate();
+    }
+
+    function getPsmPeriodInfo(day, totalDays) {
+      if (day <= 7)  return { idx: 0, label: 'P1 (Tgl 1–7)', days: 7, start: 1, end: 7 };
+      if (day <= 15) return { idx: 1, label: 'P2 (Tgl 8–15)', days: 8, start: 8, end: 15 };
+      if (day <= 23) return { idx: 2, label: 'P3 (Tgl 16–23)', days: 8, start: 16, end: 23 };
+      return { idx: 3, label: `P4 (Tgl 24–${totalDays})`, days: totalDays - 23, start: 24, end: totalDays };
+    }
+
+    function getHalfMonthInfo(day, totalDays) {
+      if (day <= 15) return { idx: 0, label: 'Periode 1 (Tgl 1–15)', days: 15, start: 1, end: 15 };
+      return { idx: 1, label: `Periode 2 (Tgl 16–${totalDays})`, days: totalDays - 15, start: 16, end: totalDays };
+    }
+
+    // =========================================================
+    // 3. LOGIKA ESTAFET TARGET (CARRY-OVER ANTAR SHIFT & HARI)
+    // =========================================================
+    function calculateEffectiveShiftTargets(targetDateStr, targetShiftNum) {
+      const monthStr = targetDateStr.slice(0, 7);
+      const totalDays = getDaysInMonth(monthStr);
+      const targetDay = parseInt(targetDateStr.split('-')[2], 10);
+      const shiftsPerDay = Number(appState.targets.shiftsPerDay) || 2;
+
+      const psmInfo = getPsmPeriodInfo(targetDay, totalDays);
+      const halfInfo = getHalfMonthInfo(targetDay, totalDays);
+
+      // Target dasar per shift di periode aktif
+      const basePerShift = {
+        psm: (Number(appState.targets.psm[psmInfo.idx]) || 0) / (psmInfo.days * shiftsPerDay),
+        pwp: (Number(appState.targets.pwp[halfInfo.idx]) || 0) / (halfInfo.days * shiftsPerDay),
+        sg:  (Number(appState.targets.sg[halfInfo.idx]) || 0)  / (halfInfo.days * shiftsPerDay),
+        st:  (Number(appState.targets.st[halfInfo.idx]) || 0)  / (halfInfo.days * shiftsPerDay),
+        mbr: (Number(appState.targets.mbr) || 0)               / (totalDays * shiftsPerDay)
+      };
+
+      // Hitung jumlah shift yang sudah berjalan dari awal periode s.d. tepat sebelum shift ini
+      const elapsedShiftsPsm  = (targetDay - psmInfo.start) * shiftsPerDay + (targetShiftNum - 1);
+      const elapsedShiftsHalf = (targetDay - halfInfo.start) * shiftsPerDay + (targetShiftNum - 1);
+      const elapsedShiftsMbr  = (targetDay - 1) * shiftsPerDay + (targetShiftNum - 1);
+
+      // Hitung total realisasi yang sudah masuk sebelum shift ini
+      const monthLogs = appState.logs.filter(l => l.date && l.date.startsWith(monthStr));
+      
+      const isBeforeCurrentSlot = (log) => {
+        if (log.date < targetDateStr) return true;
+        if (log.date === targetDateStr && Number(log.shift) < Number(targetShiftNum)) return true;
+        return false;
+      };
+
+      const realizedBefore = { psm: 0, pwp: 0, sg: 0, st: 0, mbr: 0 };
+
+      monthLogs.forEach(log => {
+        if (!isBeforeCurrentSlot(log)) return;
+        const logDay = parseInt(log.date.split('-')[2], 10);
+
+        if (logDay >= psmInfo.start && logDay <= psmInfo.end) {
+          realizedBefore.psm += Number(log.psm) || 0;
+        }
+        if (logDay >= halfInfo.start && logDay <= halfInfo.end) {
+          realizedBefore.pwp += Number(log.pwp) || 0;
+          realizedBefore.sg  += Number(log.sg)  || 0;
+          realizedBefore.st  += Number(log.st)  || 0;
+        }
+        realizedBefore.mbr += Number(log.mbr) || 0;
+      });
+
+      // Sisa hutang/kelebihan dari shift-shift sebelumnya + target dasar shift ini
+      const carryPsm  = (basePerShift.psm * elapsedShiftsPsm) - realizedBefore.psm;
+      const carryPwp  = (basePerShift.pwp * elapsedShiftsHalf) - realizedBefore.pwp;
+      const carrySg   = (basePerShift.sg  * elapsedShiftsHalf) - realizedBefore.sg;
+      const carrySt   = (basePerShift.st  * elapsedShiftsHalf) - realizedBefore.st;
+      const carryMbr  = (basePerShift.mbr * elapsedShiftsMbr) - realizedBefore.mbr;
+
+      return {
+        psm: Math.max(0, Math.ceil(basePerShift.psm + carryPsm)),
+        pwp: Math.max(0, Math.ceil(basePerShift.pwp + carryPwp)),
+        sg:  Math.max(0, Math.ceil(basePerShift.sg  + carrySg)),
+        st:  Math.max(0, Math.ceil(basePerShift.st  + carrySt)),
+        mbr: Math.max(0, Math.ceil(basePerShift.mbr + carryMbr)),
+        carry: {
+          psm: Math.round(carryPsm),
+          pwp: Math.round(carryPwp),
+          sg:  Math.round(carrySg),
+          st:  Math.round(carrySt),
+          mbr: Math.round(carryMbr)
+        }
+      };
+    }
+
+    // =========================================================
+    // 4. RENDER TAMPILAN DASHBOARD, INPUT & TARGET
+    // =========================================================
+    function renderAll() {
+      const monthStr = document.getElementById('monthPicker').value || currentMonthStr;
+      const activeDate = document.getElementById('activeDatePicker').value || currentDateStr;
+      const totalDays = getDaysInMonth(monthStr);
+      const dayNum = parseInt(activeDate.split('-')[2], 10);
+
+      const psmInfo = getPsmPeriodInfo(dayNum, totalDays);
+      const halfInfo = getHalfMonthInfo(dayNum, totalDays);
+
+      // Render Badge Siklus Aktif
+      document.getElementById('cycleInfoBadges').innerHTML = `
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-2">
+          <span class="text-slate-500 block text-[10px]">Siklus PSM (7-8 Hari)</span>
+          <strong class="text-blue-900">${psmInfo.label}</strong>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2">
+          <span class="text-slate-500 block text-[10px]">PWP / SG / Seger (15 Hari)</span>
+          <strong class="text-emerald-900">${halfInfo.label}</strong>
+        </div>
+      `;
+
+      // Hitung Akumulasi Realisasi 1 Bulan Penuh & Periode Aktif
+      const monthLogs = appState.logs.filter(l => l.date && l.date.startsWith(monthStr));
+      const sumMonth = { psm: 0, pwp: 0, sg: 0, st: 0, mbr: 0 };
+      const sumPeriod = { psm: 0, pwp: 0, sg: 0, st: 0, mbr: 0 };
+
+      monthLogs.forEach(l => {
+        const d = parseInt(l.date.split('-')[2], 10);
+        sumMonth.psm += Number(l.psm) || 0;
+        sumMonth.pwp += Number(l.pwp) || 0;
+        sumMonth.sg  += Number(l.sg)  || 0;
+        sumMonth.st  += Number(l.st)  || 0;
+        sumMonth.mbr += Number(l.mbr) || 0;
+
+        if (d >= psmInfo.start && d <= psmInfo.end) sumPeriod.psm += Number(l.psm) || 0;
+        if (d >= halfInfo.start && d <= halfInfo.end) {
+          sumPeriod.pwp += Number(l.pwp) || 0;
+          sumPeriod.sg  += Number(l.sg)  || 0;
+          sumPeriod.st  += Number(l.st)  || 0;
+        }
+        sumPeriod.mbr = sumMonth.mbr;
+      });
+
+      const totalMonthTarget = {
+        psm: appState.targets.psm.reduce((a, b) => a + Number(b || 0), 0),
+        pwp: appState.targets.pwp.reduce((a, b) => a + Number(b || 0), 0),
+        sg:  appState.targets.sg.reduce((a, b) => a + Number(b || 0), 0),
+        st:  appState.targets.st.reduce((a, b) => a + Number(b || 0), 0),
+        mbr: Number(appState.targets.mbr || 0)
+      };
+
+      const activePeriodTarget = {
+        psm: Number(appState.targets.psm[psmInfo.idx] || 0),
+        pwp: Number(appState.targets.pwp[halfInfo.idx] || 0),
+        sg:  Number(appState.targets.sg[halfInfo.idx] || 0),
+        st:  Number(appState.targets.st[halfInfo.idx] || 0),
+        mbr: Number(appState.targets.mbr || 0)
+      };
+
+      const items = [
+        { key: 'psm', name: 'PSM', unit: 'pcs', color: 'blue', cycle: psmInfo.label },
+        { key: 'pwp', name: 'PWP', unit: 'pcs', color: 'indigo', cycle: halfInfo.label },
+        { key: 'sg',  name: 'Serba Gratis', unit: 'pcs', color: 'amber', cycle: halfInfo.label },
+        { key: 'st',  name: 'Seger Terus', unit: 'pcs', color: 'emerald', cycle: halfInfo.label },
+        { key: 'mbr', name: 'Member Baru', unit: 'mbr', color: 'purple', cycle: 'Akumulasi 1 Bulan' }
+      ];
+
+      document.getElementById('summaryCards').innerHTML = items.map(item => {
+        const mAct = sumMonth[item.key];
+        const mTgt = totalMonthTarget[item.key];
+        const mPct = mTgt > 0 ? Math.min(100, Math.round((mAct / mTgt) * 100)) : 0;
+
+        const pAct = sumPeriod[item.key];
+        const pTgt = activePeriodTarget[item.key];
+        const pSisa = Math.max(0, pTgt - pAct);
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-xs font-extrabold text-slate-800">${item.name}</span>
+                <span class="ml-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${item.cycle}</span>
+              </div>
+              <span class="text-xs font-extrabold text-blue-700">${mPct}% Bln</span>
+            </div>
+
+            <div class="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+              <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                <span class="text-slate-500 block text-[10px]">Capaian Periode Ini</span>
+                <strong class="text-slate-800 text-xs">${pAct} / ${pTgt} ${item.unit}</strong>
+                <span class="block text-[10px] ${pSisa > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600 font-bold'}">
+                  ${pSisa > 0 ? `Kurang ${pSisa} ${item.unit}` : 'Target Periode Tercapai ✓'}
+                </span>
+              </div>
+              <div class="bg-blue-50/50 rounded-xl p-2 border border-blue-100">
+                <span class="text-slate-500 block text-[10px]">Akumulasi 1 Bulan</span>
+                <strong class="text-blue-950 text-xs">${mAct} / ${mTgt} ${item.unit}</strong>
+                <span class="block text-[10px] text-slate-500">Sisa Bln: ${Math.max(0, mTgt - mAct)} ${item.unit}</span>
+              </div>
+            </div>
+
+            <div class="w-full bg-slate-100 h-2 rounded-full mt-2.5 overflow-hidden">
+              <div class="bg-blue-600 h-full rounded-full transition-all duration-300" style="width: ${mPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render Riwayat Input Shift
+      const sortedLogs = [...monthLogs].sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return Number(b.shift) - Number(a.shift);
+      });
+
+      document.getElementById('logCount').textContent = `${sortedLogs.length} input`;
+      document.getElementById('historyList').innerHTML = sortedLogs.length === 0
+        ? `<p class="text-center text-xs text-slate-400 py-6">Belum ada data input shift di bulan ini.</p>`
+        : sortedLogs.map(l => `
+          <div class="border border-slate-200 rounded-xl p-2.5 text-xs bg-slate-50/60 flex items-start justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-slate-800">
+                ${l.date} • <span class="text-blue-700">Shift ${l.shift}</span> (${l.pic || 'Tim Toko'})
+              </div>
+              <div class="text-[11px] text-slate-600 mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                <span>PSM: <b>${l.psm}</b></span>
+                <span>PWP: <b>${l.pwp}</b></span>
+                <span>SG: <b>${l.sg}</b></span>
+                <span>Seger: <b>${l.st}</b></span>
+                <span>Mbr: <b>${l.mbr}</b></span>
+              </div>
+            </div>
+            <button onclick="deleteLog('${l.id}')" class="text-rose-500 hover:text-rose-700 text-[11px] font-bold px-2 py-1 rounded bg-rose-50">
+              Hapus
+            </button>
+          </div>
+        `).join('');
+
+      renderEffectiveShiftBox();
+      populateTargetInputs();
+    }
+
+    function renderEffectiveShiftBox() {
+      const inDate = document.getElementById('inputDate').value || currentDateStr;
+      const inShift = Number(document.getElementById('inputShift').value || 1);
+      const eff = calculateEffectiveShiftTargets(inDate, inShift);
+
+      const cards = [
+        { label: 'PSM', val: eff.psm, carry: eff.carry.psm, unit: 'pcs' },
+        { label: 'PWP', val: eff.pwp, carry: eff.carry.pwp, unit: 'pcs' },
+        { label: 'Serba Gratis', val: eff.sg, carry: eff.carry.sg, unit: 'pcs' },
+        { label: 'Seger Terus', val: eff.st, carry: eff.carry.st, unit: 'pcs' },
+        { label: 'Member Baru', val: eff.mbr, carry: eff.carry.mbr, unit: 'mbr' }
+      ];
+
+      document.getElementById('effectiveShiftTargets').innerHTML = cards.map(c => `
+        <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+          <span class="text-[10px] font-bold text-slate-500 block">${c.label}</span>
+          <span class="text-base font-extrabold text-slate-900">${c.val} <small class="text-[10px] font-semibold text-slate-500">${c.unit}</small></span>
+          <span class="block text-[10px] ${c.carry > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-600'}">
+            ${c.carry > 0 ? `+${c.carry} estafet kurang` : (c.carry < 0 ? `${c.carry} surplus` : 'Sesuai jadwal')}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function populateTargetInputs() {
+      document.getElementById('cfg_shiftsPerDay').value = appState.targets.shiftsPerDay || 2;
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`tgt_psm_${i + 1}`).value = appState.targets.psm[i] ?? 0;
+      }
+      for (let i = 0; i < 2; i++) {
+        document.getElementById(`tgt_pwp_${i + 1}`).value = appState.targets.pwp[i] ?? 0;
+        document.getElementById(`tgt_sg_${i + 1}`).value  = appState.targets.sg[i]  ?? 0;
+        document.getElementById(`tgt_st_${i + 1}`).value  = appState.targets.st[i]  ?? 0;
+      }
+      document.getElementById('tgt_mbr_month').value = appState.targets.mbr ?? 0;
+      recalcTargetPreview();
+    }
+
+    function recalcTargetPreview() {
+      const psmSum = [1,2,3,4].reduce((s, i) => s + Number(document.getElementById(`tgt_psm_${i}`).value || 0), 0);
+      const pwpSum = [1,2].reduce((s, i) => s + Number(document.getElementById(`tgt_pwp_${i}`).value || 0), 0);
+      const sgSum  = [1,2].reduce((s, i) => s + Number(document.getElementById(`tgt_sg_${i}`).value || 0), 0);
+      const stSum  = [1,2].reduce((s, i) => s + Number(document.getElementById(`tgt_st_${i}`).value || 0), 0);
+
+      document.getElementById('total_psm_badge').textContent = `Total 1 Bln: ${psmSum}`;
+      document.getElementById('total_pwp_badge').textContent = `Total 1 Bln: ${pwpSum}`;
+      document.getElementById('total_sg_badge').textContent  = `Total 1 Bln: ${sgSum}`;
+      document.getElementById('total_st_badge').textContent  = `Total 1 Bln: ${stSum}`;
+    }
+
+    // =========================================================
+    // 5. AKSI SIMPAN DATA & SINKRONISASI CLOUD / LOKAL
+    // =========================================================
+    async function saveTargetSettings() {
+      appState.targets = {
+        shiftsPerDay: Number(document.getElementById('cfg_shiftsPerDay').value || 2),
+        psm: [1,2,3,4].map(i => Number(document.getElementById(`tgt_psm_${i}`).value || 0)),
+        pwp: [1,2].map(i => Number(document.getElementById(`tgt_pwp_${i}`).value || 0)),
+        sg:  [1,2].map(i => Number(document.getElementById(`tgt_sg_${i}`).value || 0)),
+        st:  [1,2].map(i => Number(document.getElementById(`tgt_st_${i}`).value || 0)),
+        mbr: Number(document.getElementById('tgt_mbr_month').value || 0)
+      };
+
+      await persistState();
+      renderAll();
+      showToast('✅ Target toko berhasil disimpan!');
+      switchTab('dashboard');
+    }
+
+    async function saveShiftEntry() {
+      const date = document.getElementById('inputDate').value;
+      const shift = Number(document.getElementById('inputShift').value);
+      const pic = document.getElementById('inputPic').value.trim();
+
+      if (!date) return alert('Pilih tanggal terlebih dahulu!');
+      if (!pic) return alert('Isi nama personil / kasir shift!');
+
+      const entry = {
+        id: `${date}_S${shift}_${Date.now()}`,
+        date,
+        shift,
+        pic,
+        psm: Number(document.getElementById('val_psm').value || 0),
+        pwp: Number(document.getElementById('val_pwp').value || 0),
+        sg:  Number(document.getElementById('val_sg').value  || 0),
+        st:  Number(document.getElementById('val_st').value  || 0),
+        mbr: Number(document.getElementById('val_mbr').value || 0),
+        updated_at: new Date().toISOString()
+      };
+
+      // Ganti jika sudah ada input untuk tanggal & shift yang sama, atau tambahkan baru
+      const existingIdx = appState.logs.findIndex(l => l.date === date && Number(l.shift) === shift);
+      if (existingIdx >= 0) {
+        appState.logs[existingIdx] = entry;
+      } else {
+        appState.logs.push(entry);
+      }
+
+      // Reset form angka
+      ['val_psm', 'val_pwp', 'val_sg', 'val_st', 'val_mbr'].forEach(id => document.getElementById(id).value = '');
+
+      await persistState();
+      renderAll();
+      showToast('💾 Capaian shift tersimpan & estafet diperbarui!');
+      switchTab('dashboard');
+    }
+
+    async function deleteLog(id) {
+      if (!confirm('Hapus catatan shift ini?')) return;
+      appState.logs = appState.logs.filter(l => l.id !== id);
+      await persistState();
+      renderAll();
+      showToast('🗑️ Data shift dihapus');
+    }
+
+    // =========================================================
+    // 6. PENYIMPANAN HYBRID (LOCALSTORAGE + SUPABASE REALTIME)
+    // =========================================================
+    function initSupabaseFromStorage() {
+      const url = localStorage.getItem('pps_sb_url') || '';
+      const key = localStorage.getItem('pps_sb_key') || '';
+      document.getElementById('sb_url').value = url;
+      document.getElementById('sb_key').value = key;
+
+      if (url && key && window.supabase) {
+        try {
+          supabaseClient = window.supabase.createClient(url, key);
+          setSyncStatus(true);
+          loadFromCloudAndSubscribe();
+        } catch (e) {
+          console.error(e);
+          setSyncStatus(false);
+        }
+      } else {
+        setSyncStatus(false);
+      }
+    }
+
+    function setSyncStatus(isCloud) {
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncText');
+      if (isCloud) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        txt.textContent = 'Cloud Aktif';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        txt.textContent = 'Mode Lokal';
+      }
+    }
+
+    async function saveCloudConfig() {
+      const url = document.getElementById('sb_url').value.trim();
+      const key = document.getElementById('sb_key').value.trim();
+      localStorage.setItem('pps_sb_url', url);
+      localStorage.setItem('pps_sb_key', key);
+      initSupabaseFromStorage();
+      showToast('🔗 Konfigurasi Cloud disimpan!');
+    }
+
+    async function persistState() {
+      localStorage.setItem('pps_monitoring_state', JSON.stringify(appState));
+
+      if (supabaseClient) {
+        await supabaseClient
+          .from('pps_store_state')
+          .upsert({ id: 'toko_utama', payload: appState, updated_at: new Date().toISOString() });
+      }
+    }
+
+    async function loadInitialState() {
+      const localRaw = localStorage.getItem('pps_monitoring_state');
+      if (localRaw) {
+        try {
+          appState = JSON.parse(localRaw);
+        } catch (e) {}
+      }
+      renderAll();
+      initSupabaseFromStorage();
+    }
+
+    async function loadFromCloudAndSubscribe() {
+      if (!supabaseClient) return;
+      const { data } = await supabaseClient
+        .from('pps_store_state')
+        .select('payload')
+        .eq('id', 'toko_utama')
+        .single();
+
+      if (data && data.payload) {
+        appState = data.payload;
+        localStorage.setItem('pps_monitoring_state', JSON.stringify(appState));
+        renderAll();
+      }
+
+      // Dengarkan perubahan real-time dari HP karyawan lain
+      supabaseClient
+        .channel('pps_realtime')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pps_store_state' }, payload => {
+          if (payload.new && payload.new.payload) {
+            appState = payload.new.payload;
+            localStorage.setItem('pps_monitoring_state', JSON.stringify(appState));
+            renderAll();
+          }
+        })
+        .subscribe();
+    }
+
+    // =========================================================
+    // 7. LAPORAN WHATSAPP & NAVIGASI TAB
+    // =========================================================
+    function copyWhatsAppReport() {
+      const activeDate = document.getElementById('activeDatePicker').value || currentDateStr;
+      const monthStr = activeDate.slice(0, 7);
+      const monthLogs = appState.logs.filter(l => l.date && l.date.startsWith(monthStr));
+
+      const sumMonth = { psm: 0, pwp: 0, sg: 0, st: 0, mbr: 0 };
+      monthLogs.forEach(l => {
+        sumMonth.psm += Number(l.psm) || 0;
+        sumMonth.pwp += Number(l.pwp) || 0;
+        sumMonth.sg  += Number(l.sg)  || 0;
+        sumMonth.st  += Number(l.st)  || 0;
+        sumMonth.mbr += Number(l.mbr) || 0;
+      });
+
+      const totTgt = {
+        psm: appState.targets.psm.reduce((a, b) => a + Number(b || 0), 0),
+        pwp: appState.targets.pwp.reduce((a, b) => a + Number(b || 0), 0),
+        sg:  appState.targets.sg.reduce((a, b) => a + Number(b || 0), 0),
+        st:  appState.targets.st.reduce((a, b) => a + Number(b || 0), 0),
+        mbr: Number(appState.targets.mbr || 0)
+      };
+
+      const nextShift1 = calculateEffectiveShiftTargets(activeDate, 1);
+      const nextShift2 = calculateEffectiveShiftTargets(activeDate, 2);
+
+      const text = `*LAPORAN MONITORING FOKUS MARKETING PPS*\n` +
+        `📅 Tanggal: ${activeDate}\n\n` +
+        `*📊 AKUMULASI BULANAN:*\n` +
+        `• PSM: ${sumMonth.psm} / ${totTgt.psm} pcs\n` +
+        `• PWP: ${sumMonth.pwp} / ${totTgt.pwp} pcs\n` +
+        `• Serba Gratis: ${sumMonth.sg} / ${totTgt.sg} pcs\n` +
+        `• Seger Terus: ${sumMonth.st} / ${totTgt.st} pcs\n` +
+        `• Member Baru: ${sumMonth.mbr} / ${totTgt.mbr} mbr\n\n` +
+        `*🎯 TARGET EFEKTIF SHIFT 2 HARI INI (+ESTAFET):*\n` +
+        `• PSM: ${nextShift2.psm} pcs | PWP: ${nextShift2.pwp} pcs\n` +
+        `• Serba Gratis: ${nextShift2.sg} pcs | Seger: ${nextShift2.st} pcs\n` +
+        `• Member: ${nextShift2.mbr} mbr`;
+
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('📋 Laporan WA disalin! Siap paste ke grup toko.');
+      });
+    }
+
+    function switchTab(tabName) {
+      ['dashboard', 'input', 'target'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          btn.className = 'tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-center transition bg-blue-600 text-white shadow-sm';
+        } else {
+          btn.className = 'tab-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-center transition text-slate-600 hover:bg-slate-100';
+        }
+      });
+      if (tabName === 'input') renderEffectiveShiftBox();
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2600);
+    }
+
+    // Event Listeners Perubahan Tanggal/Shift
+    document.getElementById('monthPicker').addEventListener('change', (e) => {
+      const m = e.target.value;
+      if (m) {
+        document.getElementById('activeDatePicker').value = `${m}-01`;
+        document.getElementById('inputDate').value = `${m}-01`;
+        renderAll();
+      }
+    });
+    document.getElementById('activeDatePicker').addEventListener('change', renderAll);
+    document.getElementById('inputDate').addEventListener('change', renderEffectiveShiftBox);
+    document.getElementById('inputShift').addEventListener('change', renderEffectiveShiftBox);
+
+    loadInitialState();
+  </script>
+</body>
+</html>
