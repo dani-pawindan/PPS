@@ -36,7 +36,7 @@
         </div>
         <div id="syncBadge" class="bg-blue-950/70 border border-blue-400/30 rounded-xl px-2.5 py-1.5 text-[10px] font-semibold flex items-center gap-1.5 shrink-0">
           <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-          <span id="syncText">Lokal</span>
+          <span id="syncText">Menghubungkan...</span>
         </div>
       </div>
 
@@ -273,14 +273,14 @@
           ✅ Simpan Perubahan Target Toko
         </button>
 
-        <!-- Pengaturan Koneksi Cloud Supabase (Opsional Multi-HP) -->
+        <!-- Pengaturan Koneksi Cloud Supabase (Sudah Terisi Otomatis) -->
         <div class="pt-3 border-t border-slate-200 space-y-2">
           <h3 class="text-xs font-extrabold text-slate-700">☁️ Sinkronisasi Multi-HP (Supabase Cloud)</h3>
-          <p class="text-[10px] text-slate-500">Isi URL & Anon Key Supabase agar data langsung tersinkron ke semua HP karyawan toko secara real-time.</p>
+          <p class="text-[10px] text-slate-500">Koneksi database cloud sudah tertanam otomatis untuk seluruh perangkat tim toko.</p>
           <input type="text" id="sb_url" placeholder="https://xxxx.supabase.co" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
-          <input type="text" id="sb_key" placeholder="Supabase Anon Public Key" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input type="text" id="sb_key" placeholder="Supabase Publishable / Anon Key" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
           <button onclick="saveCloudConfig()" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2 rounded-lg">
-            🔗 Hubungkan Cloud Multi-User
+            🔗 Perbarui Koneksi Cloud
           </button>
         </div>
       </div>
@@ -294,8 +294,11 @@
 
   <script>
     // =========================================================
-    // 1. KONFIGURASI DEFAULT & STATE APLIKASI
+    // 1. KONFIGURASI DEFAULT & KREDENSIAL CLOUD SUPABASE
     // =========================================================
+    const EMBEDDED_SUPABASE_URL = 'https://oujazzbpwerdqywhzrhv.supabase.co';
+    const EMBEDDED_SUPABASE_KEY = 'sb_publishable_fVLSys7Vr35nk9ahNeNm6w_X087vPR-';
+
     const DEFAULT_TARGETS = {
       shiftsPerDay: 2,
       psm: [150, 150, 150, 150], // 4 periode (7-8 hari)
@@ -308,7 +311,7 @@
     let supabaseClient = null;
     let appState = {
       targets: JSON.parse(JSON.stringify(DEFAULT_TARGETS)),
-      logs: [] // { id, date, shift, pic, psm, pwp, sg, st, mbr, created_at }
+      logs: []
     };
 
     // Inisialisasi Tanggal Hari Ini
@@ -355,7 +358,6 @@
       const psmInfo = getPsmPeriodInfo(targetDay, totalDays);
       const halfInfo = getHalfMonthInfo(targetDay, totalDays);
 
-      // Target dasar per shift di periode aktif
       const basePerShift = {
         psm: (Number(appState.targets.psm[psmInfo.idx]) || 0) / (psmInfo.days * shiftsPerDay),
         pwp: (Number(appState.targets.pwp[halfInfo.idx]) || 0) / (halfInfo.days * shiftsPerDay),
@@ -364,12 +366,10 @@
         mbr: (Number(appState.targets.mbr) || 0)               / (totalDays * shiftsPerDay)
       };
 
-      // Hitung jumlah shift yang sudah berjalan dari awal periode s.d. tepat sebelum shift ini
       const elapsedShiftsPsm  = (targetDay - psmInfo.start) * shiftsPerDay + (targetShiftNum - 1);
       const elapsedShiftsHalf = (targetDay - halfInfo.start) * shiftsPerDay + (targetShiftNum - 1);
       const elapsedShiftsMbr  = (targetDay - 1) * shiftsPerDay + (targetShiftNum - 1);
 
-      // Hitung total realisasi yang sudah masuk sebelum shift ini
       const monthLogs = appState.logs.filter(l => l.date && l.date.startsWith(monthStr));
       
       const isBeforeCurrentSlot = (log) => {
@@ -395,7 +395,6 @@
         realizedBefore.mbr += Number(log.mbr) || 0;
       });
 
-      // Sisa hutang/kelebihan dari shift-shift sebelumnya + target dasar shift ini
       const carryPsm  = (basePerShift.psm * elapsedShiftsPsm) - realizedBefore.psm;
       const carryPwp  = (basePerShift.pwp * elapsedShiftsHalf) - realizedBefore.pwp;
       const carrySg   = (basePerShift.sg  * elapsedShiftsHalf) - realizedBefore.sg;
@@ -430,7 +429,6 @@
       const psmInfo = getPsmPeriodInfo(dayNum, totalDays);
       const halfInfo = getHalfMonthInfo(dayNum, totalDays);
 
-      // Render Badge Siklus Aktif
       document.getElementById('cycleInfoBadges').innerHTML = `
         <div class="bg-blue-50 border border-blue-100 rounded-xl p-2">
           <span class="text-slate-500 block text-[10px]">Siklus PSM (7-8 Hari)</span>
@@ -442,7 +440,6 @@
         </div>
       `;
 
-      // Hitung Akumulasi Realisasi 1 Bulan Penuh & Periode Aktif
       const monthLogs = appState.logs.filter(l => l.date && l.date.startsWith(monthStr));
       const sumMonth = { psm: 0, pwp: 0, sg: 0, st: 0, mbr: 0 };
       const sumPeriod = { psm: 0, pwp: 0, sg: 0, st: 0, mbr: 0 };
@@ -481,11 +478,11 @@
       };
 
       const items = [
-        { key: 'psm', name: 'PSM', unit: 'pcs', color: 'blue', cycle: psmInfo.label },
-        { key: 'pwp', name: 'PWP', unit: 'pcs', color: 'indigo', cycle: halfInfo.label },
-        { key: 'sg',  name: 'Serba Gratis', unit: 'pcs', color: 'amber', cycle: halfInfo.label },
-        { key: 'st',  name: 'Seger Terus', unit: 'pcs', color: 'emerald', cycle: halfInfo.label },
-        { key: 'mbr', name: 'Member Baru', unit: 'mbr', color: 'purple', cycle: 'Akumulasi 1 Bulan' }
+        { key: 'psm', name: 'PSM', unit: 'pcs', cycle: psmInfo.label },
+        { key: 'pwp', name: 'PWP', unit: 'pcs', cycle: halfInfo.label },
+        { key: 'sg',  name: 'Serba Gratis', unit: 'pcs', cycle: halfInfo.label },
+        { key: 'st',  name: 'Seger Terus', unit: 'pcs', cycle: halfInfo.label },
+        { key: 'mbr', name: 'Member Baru', unit: 'mbr', cycle: 'Akumulasi 1 Bulan' }
       ];
 
       document.getElementById('summaryCards').innerHTML = items.map(item => {
@@ -529,7 +526,6 @@
         `;
       }).join('');
 
-      // Render Riwayat Input Shift
       const sortedLogs = [...monthLogs].sort((a, b) => {
         if (a.date !== b.date) return b.date.localeCompare(a.date);
         return Number(b.shift) - Number(a.shift);
@@ -652,7 +648,6 @@
         updated_at: new Date().toISOString()
       };
 
-      // Ganti jika sudah ada input untuk tanggal & shift yang sama, atau tambahkan baru
       const existingIdx = appState.logs.findIndex(l => l.date === date && Number(l.shift) === shift);
       if (existingIdx >= 0) {
         appState.logs[existingIdx] = entry;
@@ -660,7 +655,6 @@
         appState.logs.push(entry);
       }
 
-      // Reset form angka
       ['val_psm', 'val_pwp', 'val_sg', 'val_st', 'val_mbr'].forEach(id => document.getElementById(id).value = '');
 
       await persistState();
@@ -681,8 +675,8 @@
     // 6. PENYIMPANAN HYBRID (LOCALSTORAGE + SUPABASE REALTIME)
     // =========================================================
     function initSupabaseFromStorage() {
-      const url = localStorage.getItem('pps_sb_url') || '';
-      const key = localStorage.getItem('pps_sb_key') || '';
+      const url = localStorage.getItem('pps_sb_url') || EMBEDDED_SUPABASE_URL;
+      const key = localStorage.getItem('pps_sb_key') || EMBEDDED_SUPABASE_KEY;
       document.getElementById('sb_url').value = url;
       document.getElementById('sb_key').value = key;
 
@@ -713,7 +707,7 @@
     }
 
     async function saveCloudConfig() {
-      const url = document.getElementById('sb_url').value.trim();
+      const url = document.getElementById('sb_url').value.trim().replace(/\/rest\/v1\/?$/, '');
       const key = document.getElementById('sb_key').value.trim();
       localStorage.setItem('pps_sb_url', url);
       localStorage.setItem('pps_sb_key', key);
@@ -725,9 +719,13 @@
       localStorage.setItem('pps_monitoring_state', JSON.stringify(appState));
 
       if (supabaseClient) {
-        await supabaseClient
+        const { error } = await supabaseClient
           .from('pps_store_state')
           .upsert({ id: 'toko_utama', payload: appState, updated_at: new Date().toISOString() });
+        if (error) {
+          console.error('Supabase upsert error:', error);
+          showToast('⚠️ Gagal sinkron cloud, cek koneksi internet');
+        }
       }
     }
 
@@ -744,16 +742,24 @@
 
     async function loadFromCloudAndSubscribe() {
       if (!supabaseClient) return;
-      const { data } = await supabaseClient
+      const { data, error } = await supabaseClient
         .from('pps_store_state')
         .select('payload')
         .eq('id', 'toko_utama')
-        .single();
+        .maybeSingle();
+
+      if (error) {
+        console.error('Supabase fetch error:', error);
+        return;
+      }
 
       if (data && data.payload) {
         appState = data.payload;
         localStorage.setItem('pps_monitoring_state', JSON.stringify(appState));
         renderAll();
+      } else {
+        // Jika tabel masih kosong, unggah state awal ke cloud
+        await persistState();
       }
 
       // Dengarkan perubahan real-time dari HP karyawan lain
@@ -794,7 +800,6 @@
         mbr: Number(appState.targets.mbr || 0)
       };
 
-      const nextShift1 = calculateEffectiveShiftTargets(activeDate, 1);
       const nextShift2 = calculateEffectiveShiftTargets(activeDate, 2);
 
       const text = `*LAPORAN MONITORING FOKUS MARKETING PPS*\n` +
@@ -835,7 +840,6 @@
       setTimeout(() => toast.classList.add('opacity-0'), 2600);
     }
 
-    // Event Listeners Perubahan Tanggal/Shift
     document.getElementById('monthPicker').addEventListener('change', (e) => {
       const m = e.target.value;
       if (m) {
