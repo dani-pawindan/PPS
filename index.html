@@ -18,6 +18,10 @@
       opacity: 1;
     }
   </style>
+  <meta name="theme-color" content="#1e40af">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 </head>
 <body class="text-slate-800 pb-12">
 
@@ -854,5 +858,13 @@
 
     loadInitialState();
   </script>
+  <script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js')
+      .catch(console.error);
+  });
+}
+</script>
 </body>
 </html>
